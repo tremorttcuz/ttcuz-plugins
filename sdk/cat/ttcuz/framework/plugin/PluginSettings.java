@@ -14,7 +14,12 @@ public final class PluginSettings {
         TOGGLE,
         CHOICE,
         SLIDER,
-        VIEW
+        VIEW,
+        /** API 5 */
+        SECTION,
+        INPUT,
+        LINK,
+        DANGER
     }
 
     public static final class Row {
@@ -63,6 +68,27 @@ public final class PluginSettings {
             throw new IllegalArgumentException("Invalid slider");
         }
         return add(Kind.SLIDER, str2, str, Integer.valueOf(i3), i, i2);
+    }
+
+    /** API 5: a small heading over the rows after it. */
+    public PluginSettings section(String title) {
+        return add(Kind.SECTION, title, null, null, 0, 0);
+    }
+
+    /** API 5: a line of text the person types, stored as a string under key. secret hides what is typed. */
+    public PluginSettings input(String key, String title, String initial, boolean secret) {
+        return add(Kind.INPUT, title, key, initial == null ? "" : initial, secret ? 1 : 0, 0);
+    }
+
+    /** API 5: a row that opens a web address. */
+    public PluginSettings link(String title, String url) {
+        if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) throw new IllegalArgumentException("Invalid link");
+        return add(Kind.LINK, title, null, url, 0, 0);
+    }
+
+    /** API 5: a red row for something that cannot be undone: it asks "question" first, then runs action. */
+    public PluginSettings danger(String title, String question, Runnable action) {
+        return add(Kind.DANGER, title, null, new Object[]{question == null ? title + "?" : question, action}, 0, 0);
     }
 
     public PluginSettings view(View view) {

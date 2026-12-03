@@ -13,10 +13,10 @@ import java.util.List;
  * Compile-time signatures of what ttcuz hands a plugin. The app provides the real class at run time, so the
  * plugin builder leaves this one out of the plugin's dex; the bodies here are never run.
  *
- * Plugin API 4. What a plugin may use follows "permissions" in its manifest.json. A call it did not ask for throws
+ * Plugin API 5. What a plugin may use follows "permissions" in its manifest.json. A call it did not ask for throws
  * SecurityException naming the permission. ttcuz permissions: interface, text, feed, colours, region, events,
  * network, notifications, clipboard, storage, account, tiktok, effects, mod (API 3), watch, automation, player
- * (API 4); Android ones by their full name
+ * (API 4), float, picker, db, download, background (API 5); Android ones by their full name
  * (android.permission.CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, READ_CONTACTS, ...).
  */
 public final class PluginContext implements AutoCloseable {
@@ -26,6 +26,12 @@ public final class PluginContext implements AutoCloseable {
     public interface Result { void done(boolean granted); }
     /** Something a plugin exposes to the others (API 4). */
     public interface Callable { Object call(Object argument) throws Exception; }
+    /** Files or a folder chosen in the system's picker (API 5): empty when nothing was chosen. */
+    public interface Uris { void picked(List<android.net.Uri> uris); }
+    /** A line of text from input() (API 5). */
+    public interface Text { void text(String text); }
+    /** Haptics for haptic() (API 5). */
+    public static final int HAPTIC_TICK = 0, HAPTIC_CLICK = 1, HAPTIC_HEAVY = 2, HAPTIC_SUCCESS = 3, HAPTIC_ERROR = 4;
 
     /** The plugin's id from its manifest. */
     public final String id = null;
@@ -33,7 +39,7 @@ public final class PluginContext implements AutoCloseable {
     private PluginContext() { throw new UnsupportedOperationException("provided by ttcuz"); }
 
     // ---- permissions
-    /** The plugin API from the manifest (1 to 4). */
+    /** The plugin API from the manifest (1 to 5). */
     public int api() { throw new UnsupportedOperationException(); }
     /** The permissions from the manifest. */
     public List<String> permissions() { throw new UnsupportedOperationException(); }
@@ -206,6 +212,69 @@ public final class PluginContext implements AutoCloseable {
     public Object call(String plugin, String name, Object argument) throws Exception { throw new UnsupportedOperationException(); }
     /** Runs work on the main thread every millis (at least 250) while TikTok is on screen; the Runnable stops it. */
     public Runnable every(Runnable work, long millis) { throw new UnsupportedOperationException(); }
+
+    // ---- API 5
+    /** Asks the person for one of "optional_permissions"; allowed once, it stays allowed. */
+    public void ask(String permission, Result result) { throw new UnsupportedOperationException(); }
+    /** The plugin's own key-value store. Needs "db". */
+    public Db db() { throw new UnsupportedOperationException(); }
+    /** JSON text read: a JSONObject or a JSONArray. */
+    public Object json(String text) throws org.json.JSONException { throw new UnsupportedOperationException(); }
+    /** A folder Android may empty when space runs low. */
+    public File cache() { throw new UnsupportedOperationException(); }
+    /** Bytes a file or folder takes. */
+    public long size(File file) { throw new UnsupportedOperationException(); }
+    /** The system's picker, no Android permission. Needs "picker". */
+    public void pickImage(boolean many, Uris done) { throw new UnsupportedOperationException(); }
+    public void pickAudio(boolean many, Uris done) { throw new UnsupportedOperationException(); }
+    public void pickVideo(boolean many, Uris done) { throw new UnsupportedOperationException(); }
+    /** Any file of a type ("application/json", "*&#47;*"). */
+    public void pickFile(String mime, boolean many, Uris done) { throw new UnsupportedOperationException(); }
+    public void pickFolder(Uris done) { throw new UnsupportedOperationException(); }
+    /** A chosen file copied into a folder, under its own name. Off the main thread. Needs "picker". */
+    public File importTo(android.net.Uri uri, File folder) throws java.io.IOException { throw new UnsupportedOperationException(); }
+    /** A view floating over TikTok: set up, then show(). Needs "float". */
+    public Floating floating(Activity activity, View view) { throw new UnsupportedOperationException(); }
+    /** The mod's colours now. */
+    public Theme theme() { throw new UnsupportedOperationException(); }
+    public boolean isDark() { throw new UnsupportedOperationException(); }
+    /** "ru", "uk" or "en". */
+    public String locale() { throw new UnsupportedOperationException(); }
+    /** HAPTIC_TICK, HAPTIC_CLICK, HAPTIC_HEAVY, HAPTIC_SUCCESS, HAPTIC_ERROR. */
+    public void haptic(int kind) { throw new UnsupportedOperationException(); }
+    /** A yes-or-no question in the mod's style. */
+    public void confirm(String title, String message, Runnable onYes) { throw new UnsupportedOperationException(); }
+    /** A line of text asked for in the mod's style. */
+    public void input(String title, String hint, String initial, Text done) { throw new UnsupportedOperationException(); }
+
+    // ---- API 5: data, events, plugins together
+    /** The post on screen, or null. Needs "player". */
+    public Post currentPost() { throw new UnsupportedOperationException(); }
+    /** The account signed in. Needs "account". */
+    public User me() { throw new UnsupportedOperationException(); }
+    /** A Post for TikTok's own post object, or null. */
+    public Post post(Object aweme) { throw new UnsupportedOperationException(); }
+    /** A User for TikTok's own user object, or null. */
+    public User user(Object user) { throw new UnsupportedOperationException(); }
+    /** Only these events come to onTikTok from now on (none: all). Needs "watch". */
+    public void subscribe(String... events) { throw new UnsupportedOperationException(); }
+    /** An event at most once every everyMillis. Needs "watch". */
+    public void subscribe(String event, long everyMillis) { throw new UnsupportedOperationException(); }
+    /** Messages, questions and services between plugins. Needs "events". */
+    public Bus bus() { throw new UnsupportedOperationException(); }
+    /** How a download goes: bytes so far and in all (-1 unknown). */
+    public interface Progress { void progress(long done, long total); }
+    /** How a download ended: the file, or the error. */
+    public interface Downloaded { void done(File file, Exception error); }
+    /** Downloads an https address from "hosts" into data() or cache(). Needs "download". The Runnable cancels. */
+    public Runnable download(String url, File to, long maxBytes, Progress progress, Downloaded done) { throw new UnsupportedOperationException(); }
+    /** onJob(name) every everyMillis (at least 15 minutes) while TikTok runs. Needs "background". */
+    public void schedule(String name, long everyMillis) { throw new UnsupportedOperationException(); }
+    public void cancelSchedule(String name) { throw new UnsupportedOperationException(); }
+    /** A word from strings/<language>.json in the package, or the key. */
+    public String string(String key) { throw new UnsupportedOperationException(); }
+    /** A file from the package's assets/, or null. */
+    public File asset(String path) { throw new UnsupportedOperationException(); }
 
     public void accountChanged() { throw new UnsupportedOperationException(); }
     @Override public void close() { throw new UnsupportedOperationException(); }

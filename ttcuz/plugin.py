@@ -36,8 +36,8 @@ API_SOURCES = next((path for path in (os.path.join(ROOT, "plugins", "sdk"), os.p
                     if os.path.isdir(path)), os.path.join(ROOT, "plugins", "sdk"))
 
 REQUIRED = ("id", "entry")
-API = 4                 # cat.ttcuz.framework.plugin.TtcuzPlugin.API (1, 2 and 3 are still accepted)
-TIKTOK = "47.7.3"
+API = 5                 # cat.ttcuz.framework.plugin.TtcuzPlugin.API (1 to 4 are still accepted)
+TIKTOK = "47.9.3"
 # plugins written for the previous release use the mod's API and still install
 TIKTOK_ALSO = ("47.2.41",)
 DEX_LIMIT = 16 * 1024 * 1024
@@ -93,7 +93,18 @@ def check_manifest(manifest: dict) -> dict:
     if not isinstance(uses, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in uses.items()):
         raise PluginError("uses must be an object: {\"network\": \"why the plugin needs it\"}")
     tiktok = manifest.get("tiktok", "")
-    if tiktok not in ("", TIKTOK) + TIKTOK_ALSO:
+    if api >= 5:
+        # API 5: one version or a list of versions and masks ("47.9.*"); another TikTok installs, marked unchecked
+        masks = tiktok if isinstance(tiktok, list) else [tiktok]
+        if not all(isinstance(m, str) and re.fullmatch(r"[0-9][0-9.]*\*?|", m) for m in masks) or len(masks) > 16:
+            raise PluginError("tiktok must be a version or a list of versions and masks such as \"47.9.*\"")
+        for field, shape in (("optional_permissions", r"[A-Za-z][\w.]{1,95}"), ("hosts", r"[A-Za-z0-9][A-Za-z0-9.-]{0,252}")):
+            value = manifest.get(field, [])
+            if not isinstance(value, list) or len(value) > 32 or not all(isinstance(v, str) and re.fullmatch(shape, v) for v in value):
+                raise PluginError("%s must be a list of names" % field)
+        if not isinstance(manifest.get("version_code", 0), int):
+            raise PluginError("version_code must be a whole number")
+    elif tiktok not in ("", TIKTOK) + TIKTOK_ALSO:
         raise PluginError("tiktok %r: this ttcuz is TikTok %s" % (tiktok, TIKTOK))
     return manifest
 
@@ -123,6 +134,16 @@ USES = [
     (r"ttcuz\(\)\s*\.\s*(?:video|videoId|playing|pause|play|speed|saveVideo)\s*\(", "player", "video()/pause()/play()/speed()"),
     (r"ttcuz\(\)\s*\.\s*call\s*\(", "events", "call()"),
     (r"\bonTikTok\s*\(", "watch", "onTikTok"),
+    (r"ttcuz\(\)\s*\.\s*floating\s*\(", "float", "floating()"),
+    (r"ttcuz\(\)\s*\.\s*(?:pickImage|pickAudio|pickVideo|pickFile|pickFolder|importTo)\s*\(", "picker", "pickImage()/pickAudio()/pickFile()/importTo()"),
+    (r"ttcuz\(\)\s*\.\s*db\s*\(", "db", "db()"),
+    (r"ttcuz\(\)\s*\.\s*download\s*\(", "download", "download()"),
+    (r"ttcuz\(\)\s*\.\s*schedule\s*\(|\bonJob\s*\(", "background", "schedule()/onJob"),
+    (r"ttcuz\(\)\s*\.\s*bus\s*\(", "events", "bus()"),
+    (r"ttcuz\(\)\s*\.\s*subscribe\s*\(", "watch", "subscribe()"),
+    (r"ttcuz\(\)\s*\.\s*currentPost\s*\(", "player", "currentPost()"),
+    (r"ttcuz\(\)\s*\.\s*me\s*\(", "account", "me()"),
+    (r"\bonPosts\s*\(", "feed", "onPosts"),
 ]
 ANDROID_USE = re.compile(r"(?:\"android\.permission\.|Manifest\.permission\.)([A-Z_]{2,64})")
 REASON = re.compile(r"//\s*@(?:uses|разрешение)\s+([A-Za-z][\w.]{1,95})\s*[:—-]?\s*(.*)$")
@@ -250,7 +271,9 @@ def build(folder: str, out: str | None, tools_dir: str) -> str:
             os.makedirs(path)
 
         print("==> Compiling the plugin API")
-        _javac(tools.android_jar, api, _java_files(API_SOURCES))
+        # the SDK's java/lang/invoke stub is for the phone's compiler only: a JDK has the real class and refuses another
+        _javac(tools.android_jar, api, [f for f in _java_files(API_SOURCES)
+                                        if not os.path.relpath(f, API_SOURCES).startswith("java" + os.sep)])
 
         print("==> Compiling %s %s" % (manifest.get("name", manifest["id"]), manifest.get("version", "1.0")))
         _javac(tools.android_jar + os.pathsep + api, classes, sources)

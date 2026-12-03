@@ -19,9 +19,16 @@ import java.util.List;
  * API 4 adds "watch" (TikTok's own events: onTikTok), "automation" (taps, swipes and typing for the person),
  * "player" (the video in front: pause, play, speed, save) and, under "interface", selectors, the view tree and views
  * kept hidden. Plugins also call each other (ttcuz().expose / ttcuz().call) and repeat work (ttcuz().every).
+ *
+ * API 5 adds "float" (ttcuz().floating: a window over TikTok that is dragged, sticks to the sides and is kept where it
+ * was left), "picker" (the system's file picker: pickImage, pickAudio, pickFile, pickFolder, importTo -- no storage
+ * permission), "db" (ttcuz().db(): the plugin's own key-value store), the mod's theme (theme, isDark, locale), haptics,
+ * confirm and input, optional permissions asked when needed (ttcuz().ask), "hosts" (the only places http() may
+ * reach), version_code, min_mod, TikTok version masks, and new settings rows (section, input, link, danger).
+ * Lambdas compile in the editor on the phone.
  */
 public abstract class TtcuzPlugin {
-    public static final int API = 4;
+    public static final int API = 5;
     private PluginContext context;
 
     public void onAccountChanged(String str) {
@@ -114,6 +121,26 @@ public abstract class TtcuzPlugin {
      * data is read-only. On the main thread: keep it short, hand work to ttcuz().away.
      */
     public void onTikTok(String event, java.util.Map<String, Object> data) {
+    }
+
+    /**
+     * API 5: a page of the feed as Posts, after onFeed. Remove posts to leave them out, reorder them to show them in
+     * another order; the page's other items stay where they are. Needs "feed".
+     */
+    public java.util.List<Post> onPosts(java.util.List<Post> posts) {
+        return posts;
+    }
+
+    /** API 5: the first start after the plugin was installed (not after an update). */
+    public void onFirstRun() {
+    }
+
+    /** API 5: the first start after an update, with the versions it went from and to: move data here. */
+    public void onUpdate(String oldVersion, String newVersion) {
+    }
+
+    /** API 5: a job from ttcuz().schedule(...) is due. Needs "background". */
+    public void onJob(String name) {
     }
 
     /** An Android permission this plugin asked for with ttcuz().request(...) was answered. */
